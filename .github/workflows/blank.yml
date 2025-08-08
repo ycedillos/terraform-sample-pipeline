@@ -1,0 +1,47 @@
+name: Terraform Plan
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch: # allows manual trigger
+
+jobs:
+  terraform-plan:
+    name: Terraform Plan
+    runs-on: linux, docker
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Terraform Init
+        uses: addnab/docker-run-action@v3
+        with:
+          image: hashicorp/terraform:1.8.5
+          options: -v ${{ github.workspace }}:/workspace -w /workspace
+          run: terraform init
+
+      - name: Terraform Validate
+        uses: addnab/docker-run-action@v3
+        with:
+          image: hashicorp/terraform:1.8.5
+          options: -v ${{ github.workspace }}:/workspace -w /workspace
+          run: terraform validate
+
+      - name: Terraform Plan
+        id: plan
+        uses: addnab/docker-run-action@v3
+        with:
+          image: hashicorp/terraform:1.8.5
+          options: -v ${{ github.workspace }}:/workspace -w /workspace
+          run: terraform plan -no-color -out=tfplan | tee plan-output.txt
+
+      - name: Post Terraform Plan as PR Comment
+        uses: peter-evans/create-or-update-comment@v4
+        with:
+          issue-number: ${{ github.event.pull_request.number }}
+          body: |
+            ## Terraform Plan
+            ```
+            ${{ steps.plan.outputs.stdout }}
